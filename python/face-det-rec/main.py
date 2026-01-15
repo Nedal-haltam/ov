@@ -4,9 +4,12 @@ import openvino as ov
 from scipy.spatial.distance import cosine
 import argparse
 import sys
+import pickle
+import os
 
 DETECTION_MODEL_PATH = "" 
 RECOGNITION_MODEL_PATH = "" 
+EMBEDDINGS_FILE = "embeddings.pkl"
 
 DEVICE = "CPU"
 COSINE_THRESHOLD = 0.35
@@ -31,6 +34,19 @@ def preprocess(image, input_layer):
 def main():
     core = ov.Core()
 
+    known_faces = {}
+    if os.path.exists(EMBEDDINGS_FILE):
+        try:
+            with open(EMBEDDINGS_FILE, 'rb') as f:
+                known_faces = pickle.load(f)
+            print(f"Loaded {len(known_faces)} faces from {EMBEDDINGS_FILE}")
+        except Exception as e:
+            print(f"Error loading embeddings: {e}")
+
+    if not DETECTION_MODEL_PATH or not RECOGNITION_MODEL_PATH:
+        if len(sys.argv) == 1: 
+            print("WARNING: Model paths are empty.")
+
     print(f"Loading Detection Model: {DETECTION_MODEL_PATH}")
     det_model = core.read_model(model=DETECTION_MODEL_PATH)
     det_compiled = core.compile_model(model=det_model, device_name=DEVICE)
@@ -47,9 +63,7 @@ def main():
     rec_input_layer = rec_compiled.input(0)
     rec_output_layer = rec_compiled.output(0)
 
-    known_faces = {}
-
-    cap = cv2.VideoCapture(0)
+    cap = cv2.VideoCapture(1)
     if not cap.isOpened():
         print("Error: Could not open camera.")
         return
