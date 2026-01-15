@@ -60,7 +60,6 @@ def main():
         ret, frame = cap.read()
         if not ret: break
 
-        frame = cv2.flip(frame, 1)
         h_orig, w_orig = frame.shape[:2]
 
         input_image = preprocess(frame, det_input_layer)
@@ -98,16 +97,16 @@ def main():
                         ymax = int(box[3] * scale_y)
                         found_faces.append((xmin, ymin, xmax, ymax))
 
+        # at this point we have faces (boxe coordinates) detected in `found_faces`
         processed_faces = [] 
-
-        for (xmin, ymin, xmax, ymax) in found_faces:
+        for (xmin, ymin, xmax, ymax) in found_faces: # we iterate throuhg every face detected
             xmin, ymin = max(0, xmin), max(0, ymin)
             xmax, ymax = min(w_orig, xmax), min(h_orig, ymax)
 
             if (xmax - xmin) < 20 or (ymax - ymin) < 20:
                 continue
 
-            face_roi = frame[ymin:ymax, xmin:xmax]
+            face_roi = frame[ymin:ymax, xmin:xmax] # this is the face as an image from the original frame
             rec_input = preprocess(face_roi, rec_input_layer)
             
             embedding = rec_compiled([rec_input])[rec_output_layer].flatten()
@@ -117,10 +116,15 @@ def main():
                 embedding = embedding / norm
             
             processed_faces.append((xmin, ymin, xmax, ymax, embedding))
+            # `processed_faces` consists of face coordinates and the embedding vector
 
             label = "Unknown"
             best_score = 1.0
 
+            # we take each detected face, and iterate through each saved embedding (face), 
+            # we take the name of the saved face that has the lowest score (i.e. the lowest difference between it and the detected face)
+            # and we put that name on the corner of the detected face
+            # if the calculated score throughout all the saved embeddings exceeds the threshold we label the detected face as `Unknow`
             for name, saved_embedding in known_faces.items():
                 score = cosine(embedding, saved_embedding)
                 if score < best_score:
@@ -133,6 +137,7 @@ def main():
             cv2.putText(frame, label, (xmin, ymin - 10), 
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
 
+        frame = cv2.flip(frame, 1)
         cv2.imshow("ArcFace Recognition", frame)
 
         key = cv2.waitKey(1) & 0xFF
