@@ -54,12 +54,13 @@ def main():
         print("Error: Could not open camera.")
         return
 
-    print("Press 'r' to register. Press 'q' to quit.")
+    print("Press 'r' to register. Press 's' to save. Press 'q' to quit.")
     
     while True:
         ret, frame = cap.read()
         if not ret: break
 
+        frame = cv2.flip(frame, 1)
         h_orig, w_orig = frame.shape[:2]
 
         input_image = preprocess(frame, det_input_layer)
@@ -137,12 +138,19 @@ def main():
             cv2.putText(frame, label, (xmin, ymin - 10), 
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
 
-        frame = cv2.flip(frame, 1)
         cv2.imshow("ArcFace Recognition", frame)
 
         key = cv2.waitKey(1) & 0xFF
         if key == ord('q'):
             break
+        elif key == ord('s'):
+            try:
+                with open(EMBEDDINGS_FILE, 'wb') as f:
+                    pickle.dump(known_faces, f)
+                print(f"Saved {len(known_faces)} faces to '{EMBEDDINGS_FILE}'")
+            except Exception as e:
+                print(f"Error saving file: {e}")
+                
         elif key == ord('r'):
             if processed_faces:
                 processed_faces.sort(key=lambda x: (x[2]-x[0]) * (x[3]-x[1]), reverse=True)
@@ -163,10 +171,8 @@ def main():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('-det_model', type=str, default=DETECTION_MODEL_PATH,
-                        help='Path to the face detection model XML file.')
-    parser.add_argument('-rec_model', type=str, default=RECOGNITION_MODEL_PATH,
-                        help='Path to the face recognition model XML file.')
+    parser.add_argument('-det_model', type=str, help='Path to the face detection model XML file.')
+    parser.add_argument('-rec_model', type=str, help='Path to the face recognition model XML file.')
     args = parser.parse_args()
     
     if args.det_model: DETECTION_MODEL_PATH = args.det_model
